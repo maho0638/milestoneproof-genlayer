@@ -54,7 +54,7 @@ def verify_receipt(label, receipt, semantic=False):
 
 def deploy(stem, account):
     path = Path(f"contracts/{stem}.py")
-    factory = get_contract_factory(contract_file_path=path)
+    factory = get_contract_factory(contract_file_path=path.resolve())
     receipt = factory.deploy_contract_tx(account=account, **WAIT)
     verify_receipt("DEPLOY", receipt)
     address = extract_contract_address(receipt)
