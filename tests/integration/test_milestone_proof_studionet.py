@@ -1,10 +1,10 @@
 import hashlib
 import json
 import re
-import urllib.request
 from pathlib import Path
 
 import pytest
+from genlayer_py.provider import GenLayerProvider
 from gltest import get_contract_factory
 from gltest.assertions import tx_execution_succeeded
 from gltest.types import TransactionStatus
@@ -16,18 +16,15 @@ CHAIN_ID = 61999
 WAIT = dict(wait_interval=10000, wait_retries=180, wait_transaction_status=TransactionStatus.FINALIZED, consensus_max_rotations=4)
 
 def rpc(method, params):
-    req = urllib.request.Request(RPC, data=json.dumps({"jsonrpc":"2.0","method":method,"params":params,"id":1}).encode(), headers={"Content-Type":"application/json"})
-    with urllib.request.urlopen(req, timeout=40) as response:
-        doc = json.load(response)
-    if "error" in doc:
-        raise RuntimeError(f"{method}: {doc['error']}")
-    return doc["result"]
+    # Use the documented official SDK transport for read-only checks.
+    return GenLayerProvider(RPC).make_request(method, params)["result"]
+
 
 def preflight(accounts, count):
     assert get_general_config().get_network_name() == "studionet"
     assert not get_general_config().get_leader_only(), "Leader-only is not real consensus"
     chain = rpc("eth_chainId", [])
-    assert int(chain, 16) == CHAIN_ID
+    assert int(str(chain), 0) == CHAIN_ID
     assert len(accounts) >= count
     selected = accounts[:count]
     assert len({str(a.address).lower() for a in selected}) == count
