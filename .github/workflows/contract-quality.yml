@@ -31,7 +31,24 @@ jobs:
         run: PYTHONPATH=tests/local python -m pytest tests/local -v
       - name: Official GenVM lint + SDK validation
         run: genvm-lint check contracts/milestone_proof.py
+      - name: Install isolated legacy SDK-compatible Direct Mode
+        run: |
+          python -m venv "$RUNNER_TEMP/genlayer-direct"
+          "$RUNNER_TEMP/genlayer-direct/bin/python" -m pip install \
+            genlayer-test==0.29.2 genlayer-py==0.16.3 "pytest>=8,<10"
+          "$RUNNER_TEMP/genlayer-direct/bin/python" -m pip check
+      - name: Fetch and verify the pinned official GenVM archive
+        run: |
+          cache="$HOME/.cache/gltest-direct"
+          mkdir -p "$cache"
+          archive="$cache/genvm-universal-v0.2.16.tar.xz"
+          curl --fail --location --retry 2 --max-time 300 \
+            https://github.com/genlayerlabs/genvm/releases/download/v0.2.16/genvm-universal.tar.xz \
+            --output "$archive"
+          echo "4f0b358ec98ec148be9b95cdfb0f0e1a6cbe64da0194fdfac3fffc6f5d1d93e2  $archive" | sha256sum --check --strict
+          tar -tJf "$archive" > "$RUNNER_TEMP/genvm-archive-members.txt"
+          grep -Fx 'runners/py-genlayer/1j/b45aa8ynh2a9c9xn3b7qqh8sm5q93hwfp7jqmwsfhh8jpz09h6.tar' "$RUNNER_TEMP/genvm-archive-members.txt"
       - name: Official GenLayer Direct Mode (SDK, mocked AI, validator callbacks)
-        run: python -m pytest tests/direct -v
+        run: '"$RUNNER_TEMP/genlayer-direct/bin/python" -m pytest tests/direct -v'
       - name: Source SHA256
         run: sha256sum contracts/milestone_proof.py

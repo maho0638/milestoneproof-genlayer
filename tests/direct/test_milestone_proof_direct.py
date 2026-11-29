@@ -19,7 +19,7 @@ def address(wallet):
 
 def deploy(direct_vm, direct_deploy, direct_alice, direct_bob, direct_charlie, id='direct_milestone'):
     direct_vm.sender = direct_alice
-    c = direct_deploy('contracts/milestone_proof.py')
+    c = direct_deploy('contracts/milestone_proof.py', sdk_version='v0.2.16')
     c.create_milestone(id, address(direct_bob), address(direct_charlie), DELIVERABLE, RUBRIC)
     direct_vm.sender = direct_bob
     c.accept_invitation(id)
@@ -77,7 +77,7 @@ def test_direct_review_timeout_is_neutral(direct_vm,direct_deploy,direct_alice,d
 def test_direct_invitation_expiry_and_reuse(direct_vm,direct_deploy,direct_alice,direct_bob,direct_charlie):
     direct_vm.warp('2026-11-01T00:00:00Z')
     direct_vm.sender=direct_alice
-    c=direct_deploy('contracts/milestone_proof.py')
+    c=direct_deploy('contracts/milestone_proof.py', sdk_version='v0.2.16')
     for i in range(3):
         c.create_milestone('direct_invite_'+str(i),address(direct_bob),address(direct_charlie),DELIVERABLE,RUBRIC)
     with direct_vm.expect_revert('Sponsor active capacity reached'):
