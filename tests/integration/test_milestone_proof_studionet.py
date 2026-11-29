@@ -1,71 +1,113 @@
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 
 import pytest
 from genlayer_py.provider import GenLayerProvider
-from gltest import get_contract_factory
+from gltest import get_gl_client
 from gltest.assertions import tx_execution_succeeded
-from gltest.types import TransactionStatus
-from gltest.utils import extract_contract_address
 from gltest_cli.config.general import get_general_config
 
 RPC = "https://studio.genlayer.com/api"
 CHAIN_ID = 61999
-WAIT = dict(wait_interval=10000, wait_retries=180, wait_transaction_status=TransactionStatus.FINALIZED, consensus_max_rotations=4)
+MAX_FEE = 10**18
+ACCOUNT_OFFSET = 0
+PROOF = Path("studionet-proof.jsonl")
+
+def record(**entry):
+    with PROOF.open("a") as f:
+        f.write(json.dumps(entry, default=str)+"\n")
+    print("PROOF="+json.dumps(entry, default=str), flush=True)
 
 def rpc(method, params):
-    # Use the documented official SDK transport for read-only checks.
     return GenLayerProvider(RPC).make_request(method, params)["result"]
 
+def fees_for(account):
+    config = rpc("sim_getFeeConfig", [])
+    assert config["enabled"] is True
+    fees = config["defaultFees"]
+    fee = int(fees["feeValue"])
+    distribution = fees["distribution"]
+    assert 0 < fee <= MAX_FEE, "Fee exceeds per-transaction test-token safety cap"
+    assert int(distribution["executionBudgetPerRound"]) >= int(config["policy"]["genvmStartBudgetFloor"])
+    assert len(distribution["rotations"]) == int(distribution["appealRounds"])+1
+    for key in ("leaderTimeunitsAllocation","validatorTimeunitsAllocation","executionBudgetPerRound","maxPriceGenPerTimeUnit","storageFeeMaxGasPrice","receiptFeeMaxGasPrice"):
+        assert int(distribution[key]) > 0, key
+    balance = int(str(rpc("eth_getBalance", [str(account.address),"latest"])),0)
+    assert balance >= fee, "Insufficient Studio test tokens"
+    record(fee_wei=fee, sender=str(account.address), balance_wei=balance)
+    return fees
 
 def preflight(accounts, count):
+    assert os.environ.get("GITHUB_RUN_ATTEMPT") == "1", "No blind reruns of live writes"
     assert get_general_config().get_network_name() == "studionet"
-    assert not get_general_config().get_leader_only(), "Leader-only is not real consensus"
-    chain = rpc("eth_chainId", [])
-    assert int(str(chain), 0) == CHAIN_ID
-    assert len(accounts) >= count
-    selected = accounts[:count]
+    assert not get_general_config().get_leader_only()
+    assert int(str(rpc("eth_chainId", [])), 0) == CHAIN_ID
+    selected = accounts[ACCOUNT_OFFSET:ACCOUNT_OFFSET+count]
+    assert len(selected) == count
     assert len({str(a.address).lower() for a in selected}) == count
+    record(chain_id=CHAIN_ID, accounts=[str(a.address) for a in selected], sdk="0.19.2")
+    client = get_gl_client()
+    original = client.provider.make_request
+    def traced(method, params):
+        response = original(method, params)
+        if str(method) == "eth_sendRawTransaction":
+            # Save only the returned public hash, never signed payloads or keys.
+            record(outer_tx=response.get("result"))
+        return response
+    client.provider.make_request = traced
     return selected
 
-def verify_receipt(label, receipt, semantic=False):
-    h = str(receipt.get("hash") or receipt.get("transaction_hash") or "")
-    assert re.fullmatch(r"0x[0-9a-fA-F]{64}", h), "Missing hash"
-    print(f"TX_{label}={h}", flush=True)
-    assert tx_execution_succeeded(receipt), f"{label}: unsuccessful execution"
-    tx = rpc("eth_getTransactionByHash", [h])
-    assert isinstance(tx, dict)
+def verify(label, h, semantic=False):
+    assert re.fullmatch(r"0x[0-9a-fA-F]{64}", str(h)), "Missing consensus ID"
+    record(label=label, submitted_tx=h)
+    client = get_gl_client()
+    client.wait_for_finalization(transaction_hash=h, interval=5000, retries=360)
+    tx = rpc("eth_getTransactionByHash",[h])
     status = tx.get("status")
-    assert str(status).upper() in ("FINALIZED", "7"), f"Not finalized: {status}"
-    votes = (tx.get("consensus_data") or {}).get("votes") or {}
+    consensus = tx.get("consensus_data") or {}
     counts = {}
-    for vote in votes.values():
+    for vote in (consensus.get("votes") or {}).values():
         key = str(vote).lower()
-        counts[key] = counts.get(key, 0) + 1
+        counts[key] = counts.get(key,0)+1
+    leader = consensus.get("leader_receipt") or []
+    execution = leader[0].get("execution_result") if isinstance(leader,list) and leader else None
+    record(label=label, tx_hash=h, status=status, execution_result=execution, validator_votes=counts)
+    assert str(status).upper() in ("FINALIZED","7"), status
+    assert execution == "SUCCESS", execution
     if semantic:
-        assert counts.get("agree", 0) >= 3, f"Missing validator majority: {counts}"
-    entry = {"tx_hash": h, "status": status, "validator_votes": counts, "semantic": semantic}
-    with Path("studionet-proof.jsonl").open("a") as f:
-        f.write(json.dumps({"label":label, **entry})+"\n")
-    print("FINALIZED_"+label+"="+json.dumps(entry), flush=True)
-    return h
+        assert counts.get("agree",0) >= 3, counts
+    return tx
+
+class Bound:
+    def __init__(self,address,account):
+        self.address,self.account=address,account
+    def connect(self,account):
+        return Bound(self.address,account)
+    def __getattr__(self,method):
+        class View:
+            def __init__(self,call):
+                self.call=call
+        def bind(args=None):
+            return View(lambda: get_gl_client().read_contract(address=self.address,function_name=method,args=args or [],account=self.account))
+        return bind
 
 def deploy(stem, account):
-    path = Path(f"contracts/{stem}.py")
-    factory = get_contract_factory(contract_file_path=path.resolve())
-    receipt = factory.deploy_contract_tx(account=account, **WAIT)
-    verify_receipt("DEPLOY", receipt)
-    address = extract_contract_address(receipt)
-    print("CONTRACT="+str(address), flush=True)
-    with Path("studionet-proof.jsonl").open("a") as f:
-        f.write(json.dumps({"contract":str(address),"source_sha256":hashlib.sha256(path.read_bytes()).hexdigest(),"chain_id":CHAIN_ID})+"\n")
-    return factory.build_contract(contract_address=address, account=account)
+    path=Path(f"contracts/{stem}.py")
+    code=path.read_bytes()
+    record(source_sha256=hashlib.sha256(code).hexdigest())
+    h=get_gl_client().deploy_contract(code=code.decode("utf-8"),args=[],account=account,leader_only=False,fees=fees_for(account))
+    tx=verify("DEPLOY",h)
+    address=(tx.get("tx_data_decoded") or {}).get("contract_address") or (tx.get("data") or {}).get("contract_address") if isinstance(tx.get("data"),dict) else (tx.get("tx_data_decoded") or {}).get("contract_address")
+    assert isinstance(address,str) and re.fullmatch(r"0x[0-9a-fA-F]{40}",address), "Deployment address not available; do not redeploy blindly"
+    record(contract=address,deploy_tx=h)
+    return Bound(address,account)
 
-def write(contract, method, args, semantic=False):
-    result = getattr(contract, method)(args=args).transact(**WAIT)
-    return verify_receipt(method.upper(), result, semantic)
+def write(contract,method,args,semantic=False):
+    h=get_gl_client().write_contract(address=contract.address,function_name=method,args=args,account=contract.account,leader_only=False,value=0,fees=fees_for(contract.account))
+    return verify(method.upper(),h,semantic)
 
 @pytest.mark.integration
 def test_milestoneproof_studionet(accounts):
