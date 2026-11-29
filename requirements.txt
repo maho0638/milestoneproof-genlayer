@@ -1,6 +1,6 @@
-# Stable versions independently checked against GenLayer documentation/PyPI (Nov 2026).
-# Full SDK integration is executed only in official CI/GenLayer-enabled environment.
-genlayer-test==0.29.2
-genlayer-py==0.16.3
+# Tested against GenLayer testing suite v0.30.2 and its official SDK requirements.
+# Direct Mode uses genvm-manager runner bundles; no live deployment in CI.
+genlayer-test==0.30.2
+genlayer-py==0.19.2
 genvm-linter==0.11.0
 pytest>=8,<10
