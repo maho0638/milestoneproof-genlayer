@@ -29,9 +29,9 @@ jobs:
         run: python scripts/static_contract_audit.py contracts/milestone_proof.py
       - name: Pure Python business logic tests (fake SDK, not live chain)
         run: PYTHONPATH=tests/local python -m pytest tests/local -v
-      - name: Official GenLayer Direct Mode (SDK, mocked AI, validator callbacks)
-        run: python -m pytest tests/direct -v
       - name: Official GenVM lint + SDK validation
         run: genvm-lint check contracts/milestone_proof.py
+      - name: Official GenLayer Direct Mode (SDK, mocked AI, validator callbacks)
+        run: python -m pytest tests/direct -v
       - name: Source SHA256
         run: sha256sum contracts/milestone_proof.py
