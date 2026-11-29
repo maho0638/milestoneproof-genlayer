@@ -1,0 +1,6 @@
+# Stable versions independently checked against GenLayer documentation/PyPI (Nov 2026).
+# Full SDK integration is executed only in official CI/GenLayer-enabled environment.
+genlayer-test==0.29.2
+genlayer-py==0.16.3
+genvm-linter==0.11.0
+pytest>=8,<10

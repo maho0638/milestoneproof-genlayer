@@ -1,0 +1,37 @@
+name: MilestoneProof secure quality gate (no deployment)
+on:
+  push:
+    paths:
+      - "contracts/**"
+      - "tests/**"
+      - "scripts/**"
+      - "requirements.txt"
+      - ".github/workflows/contract-quality.yml"
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test-and-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install pinned official SDK, test suite and linter
+        run: python -m pip install -r requirements.txt
+      - name: Check contract compilation
+        run: python -m py_compile contracts/milestone_proof.py
+      - name: Static safety and API audit
+        run: python scripts/static_contract_audit.py contracts/milestone_proof.py
+      - name: Pure Python business logic tests (fake SDK, not live chain)
+        run: PYTHONPATH=tests/local python -m pytest tests/local -v
+      - name: Official GenLayer Direct Mode (SDK, mocked AI, validator callbacks)
+        run: python -m pytest tests/direct -v
+      - name: Official GenVM lint + SDK validation
+        run: genvm-lint check contracts/milestone_proof.py
+      - name: Source SHA256
+        run: sha256sum contracts/milestone_proof.py

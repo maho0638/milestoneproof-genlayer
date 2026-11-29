@@ -1,0 +1,106 @@
+{
+  "created_date": "2026-11-29",
+  "project": "milestoneproof-genlayer",
+  "contract_path": "contracts/milestone_proof.py",
+  "source_sha256": "d03aada0705d01db5f56816368633b0eba0491ea2e57706663c7aeee09edc3ec",
+  "verified_gates": {
+    "python_compile": "PASS",
+    "offline_static_audit": "PASS",
+    "local_fake_sdk_tests": "25/25 PASS"
+  },
+  "not_verified": [
+    "official_genlayer_direct_mode",
+    "official_genvm_lint",
+    "studionet_multi_validator_finality",
+    "professional_audit"
+  ],
+  "unapproved_actions_not_performed": [
+    "git_push",
+    "git_merge",
+    "repository_visibility",
+    "chain_deployment",
+    "portal_submission"
+  ],
+  "files": [
+    {
+      "path": ".github/workflows/contract-quality.yml",
+      "sha256": "0b9b35e716503c48d6603388ed44886dc6c9320ee7ec8a7fb062c3a743206b29",
+      "size_bytes": 1319
+    },
+    {
+      "path": ".gitignore",
+      "sha256": "8e8fad4ab2eb4095270dde273e08a8a8637fa98ab10a976d5f10c5c41932a09d",
+      "size_bytes": 117
+    },
+    {
+      "path": "README.md",
+      "sha256": "631b3d511d595718c7d932df5ae3451ce456927b830edf9302b404e62b1bcc36",
+      "size_bytes": 5204
+    },
+    {
+      "path": "contracts/milestone_proof.py",
+      "sha256": "d03aada0705d01db5f56816368633b0eba0491ea2e57706663c7aeee09edc3ec",
+      "size_bytes": 13331
+    },
+    {
+      "path": "docs/PORTAL_SUBMISSION_DRAFT.md",
+      "sha256": "b005110cc080de082598a575f968b615f6276b9a058422010a7931245846b9b4",
+      "size_bytes": 1461
+    },
+    {
+      "path": "docs/QA_RESULTS.txt",
+      "sha256": "ac30f6c3681a5f79307899d09881d67c183583b0cb7f334fbd22fe8bf4f890bf",
+      "size_bytes": 698
+    },
+    {
+      "path": "docs/QA_STATUS.md",
+      "sha256": "7b25f4dc0392ca767c06c52cc82f350b6b5f3ee8b540c420271cb168dbf32334",
+      "size_bytes": 1466
+    },
+    {
+      "path": "docs/SECURITY_MODEL.md",
+      "sha256": "d0a281082a59a6fe04a3877ab9de6b5668dea3bc85ced6de5d660b4c25bca78d",
+      "size_bytes": 4635
+    },
+    {
+      "path": "gltest.config.yaml",
+      "sha256": "04397c7bd40277456e3c0e162e7bd18bd986d5e10d850a21dda1b00a0f858e6a",
+      "size_bytes": 122
+    },
+    {
+      "path": "pyproject.toml",
+      "sha256": "16d337cfab682a9857ef2f039ac31908cb165ba3dbce3ef08938039e043925c0",
+      "size_bytes": 64
+    },
+    {
+      "path": "requirements.txt",
+      "sha256": "7db260ba5053b5bc280bf9b2145917349e17bcbcc4744666d075eb4f0abac3b1",
+      "size_bytes": 250
+    },
+    {
+      "path": "scripts/static_contract_audit.py",
+      "sha256": "0a6f48b2638160f7eeb4b6b1021a2721aabb33c3001ed7d28d8bdb68540daee1",
+      "size_bytes": 1646
+    },
+    {
+      "path": "tests/direct/test_milestone_proof_direct.py",
+      "sha256": "e096c419c43d4697d716bfe180e8937acf4691763fbd687009627a0904dd1a17",
+      "size_bytes": 5415
+    },
+    {
+      "path": "tests/local/sdk_stub.py",
+      "sha256": "4986249ab1bd7efac9e7bfc356202cd02ff88cf9e899b6c55f312b57235eb926",
+      "size_bytes": 1976
+    },
+    {
+      "path": "tests/local/test_adversarial_properties.py",
+      "sha256": "6f58ed4430de8768b6d7be59556c8aaddb77aa703fb4be29b4c2c2ed3757fc57",
+      "size_bytes": 4029
+    },
+    {
+      "path": "tests/local/test_milestone_proof.py",
+      "sha256": "0ee4f817a1ecce98722222bdb90510114b1618c82c31e0ec6bb1cee75a9a01b0",
+      "size_bytes": 9519
+    }
+  ]
+}
