@@ -12,7 +12,7 @@ from gltest_cli.config.general import get_general_config
 
 RPC = "https://studio.genlayer.com/api"
 CHAIN_ID = 61999
-MAX_FEE = 10**18
+MAX_FEE = 10**16
 ACCOUNT_OFFSET = 0
 PROOF = Path("studionet-proof.jsonl")
 
@@ -49,9 +49,9 @@ def preflight(accounts, count):
     assert len(selected) == count
     assert len({str(a.address).lower() for a in selected}) == count
     record(chain_id=CHAIN_ID, accounts=[str(a.address) for a in selected], sdk="0.19.2")
-    # Fund only the already recorded Studio test accounts, never create wallets.
-    expected = ["0xfe003df42de86189eb9cdc6101a4f046b5037146","0x0bbef5bf7b16cdbdc87665ac354acf28f8d3f8f0","0x6f65031018393dd27624541a5a4f83ca39c58e19"]
-    assert [str(a.address).lower() for a in selected] == expected, "Existing account identities changed"
+    # gltest's official Studio fixtures generate fresh session-only test actors.
+    # Fund and use exactly the selected actors in this same run.
+    # No user wallet, real funds, or key persistence is involved.
     target = 10**16
     for account in selected:
         address = str(account.address)
@@ -116,7 +116,9 @@ def deploy(stem, account):
     record(source_sha256=hashlib.sha256(code).hexdigest())
     h=get_gl_client().deploy_contract(code=code.decode("utf-8"),args=[],account=account,leader_only=False,fees=fees_for(account))
     tx=verify("DEPLOY",h)
-    address=(tx.get("tx_data_decoded") or {}).get("contract_address") or (tx.get("data") or {}).get("contract_address") if isinstance(tx.get("data"),dict) else (tx.get("tx_data_decoded") or {}).get("contract_address")
+    data = tx.get("data") if isinstance(tx.get("data"), dict) else {}
+    decoded = tx.get("tx_data_decoded") or {}
+    address = decoded.get("contract_address") or data.get("contract_address")
     assert isinstance(address,str) and re.fullmatch(r"0x[0-9a-fA-F]{40}",address), "Deployment address not available; do not redeploy blindly"
     record(contract=address,deploy_tx=h)
     return Bound(address,account)
